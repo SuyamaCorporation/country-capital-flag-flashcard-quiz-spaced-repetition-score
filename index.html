@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国・首都・国旗 フラッシュカード クイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+<div class="max-w-3xl mx-auto p-4">
+  <h1 class="text-3xl font-bold text-center mb-2 text-sky-400">国・首都・国旗 クイズ</h1>
+  <p class="text-center text-gray-400 mb-4">フラッシュカード · 4択クイズ · スペーシングリピティション</p>
+
+  <!-- Mode selector -->
+  <div class="flex gap-2 justify-center mb-4">
+    <button id="modeFlash" class="mode-btn bg-sky-600 text-white px-4 py-2 rounded-lg font-semibold" aria-label="フラッシュカードモード">フラッシュカード</button>
+    <button id="modeQuiz" class="mode-btn bg-gray-700 text-white px-4 py-2 rounded-lg font-semibold" aria-label="クイズモード">4択クイズ</button>
+  </div>
+
+  <!-- Stats bar -->
+  <div class="grid grid-cols-4 gap-2 mb-4">
+    <div class="bg-gray-800 rounded-lg p-2 text-center">
+      <div id="statStreak" class="text-xl font-bold text-yellow-400">0</div>
+      <div class="text-xs text-gray-400">連続正解</div>
+    </div>
+    <div class="bg-gray-800 rounded-lg p-2 text-center">
+      <div id="statCorrect" class="text-xl font-bold text-green-400">0</div>
+      <div class="text-xs text-gray-400">正解</div>
+    </div>
+    <div class="bg-gray-800 rounded-lg p-2 text-center">
+      <div id="statWrong" class="text-xl font-bold text-red-400">0</div>
+      <div class="text-xs text-gray-400">不正解</div>
+    </div>
+    <div class="bg-gray-800 rounded-lg p-2 text-center">
+      <div id="statAccuracy" class="text-xl font-bold text-sky-400">-</div>
+      <div class="text-xs text-gray-400">正解率</div>
+    </div>
+  </div>
+
+  <!-- Flashcard mode -->
+  <div id="flashMode">
+    <div id="card"
+      class="bg-gray-800 rounded-2xl p-8 text-center cursor-pointer select-none min-h-48 flex flex-col justify-center items-center shadow-xl mb-4 border-2 border-transparent hover:border-sky-500 transition-colors"
+      role="button" aria-label="カードをクリックして裏返す" tabindex="0">
+      <div id="cardFront" class="space-y-2">
+        <div id="cardFlag" class="text-8xl mb-2">🌍</div>
+        <div id="cardQuestion" class="text-2xl font-bold text-sky-200"></div>
+        <div class="text-gray-400 text-sm">クリックで答えを見る</div>
+      </div>
+      <div id="cardBack" class="hidden space-y-2">
+        <div id="cardAnswer" class="text-3xl font-bold text-green-300"></div>
+        <div id="cardExtra" class="text-gray-400"></div>
+      </div>
+    </div>
+    <div id="flashBtns" class="hidden flex gap-3 justify-center">
+      <button id="btnWrong" class="bg-red-700 hover:bg-red-600 text-white px-6 py-3 rounded-xl font-semibold text-lg" aria-label="不正解（次回再出題）">✗ 覚えてない</button>
+      <button id="btnCorrect" class="bg-green-600 hover:bg-green-500 text-white px-6 py-3 rounded-xl font-semibold text-lg" aria-label="正解（次回スキップ）">✓ 覚えた！</button>
+    </div>
+    <div id="flashBtnNext" class="flex justify-center">
+      <button id="btnNext" class="bg-sky-600 hover:bg-sky-500 text-white px-8 py-3 rounded-xl font-semibold mt-2" aria-label="次のカード">次のカード →</button>
+    </div>
+  </div>
+
+  <!-- Quiz mode -->
+  <div id="quizMode" class="hidden">
+    <div class="bg-gray-800 rounded-2xl p-6 mb-4">
+      <div id="quizFlag" class="text-8xl text-center mb-3">🌍</div>
+      <div id="quizQuestion" class="text-xl font-semibold text-center text-sky-200 mb-4"></div>
+      <div id="quizChoices" class="grid grid-cols-2 gap-3"></div>
+      <div id="quizFeedback" class="text-center mt-3 font-semibold text-lg hidden"></div>
+    </div>
+  </div>
+
+  <!-- Accuracy bar chart -->
+  <div class="bg-gray-800 rounded-xl p-4 mt-4">
+    <h2 class="text-sm font-semibold text-sky-300 mb-2">出題率（苦手優先）</h2>
+    <div id="weakList" class="space-y-1 text-xs"></div>
+  </div>
+</div>
+
+<script>
+const COUNTRIES = [
+  {c:'日本',k:'東京',f:'🇯🇵'},{c:'アメリカ',k:'ワシントンD.C.',f:'🇺🇸'},{c:'イギリス',k:'ロンドン',f:'🇬🇧'},
+  {c:'フランス',k:'パリ',f:'🇫🇷'},{c:'ドイツ',k:'ベルリン',f:'🇩🇪'},{c:'イタリア',k:'ローマ',f:'🇮🇹'},
+  {c:'スペイン',k:'マドリード',f:'🇪🇸'},{c:'中国',k:'北京',f:'🇨🇳'},{c:'韓国',k:'ソウル',f:'🇰🇷'},
+  {c:'インド',k:'ニューデリー',f:'🇮🇳'},{c:'ブラジル',k:'ブラジリア',f:'🇧🇷'},{c:'メキシコ',k:'メキシコシティ',f:'🇲🇽'},
+  {c:'カナダ',k:'オタワ',f:'🇨🇦'},{c:'オーストラリア',k:'キャンベラ',f:'🇦🇺'},{c:'ロシア',k:'モスクワ',f:'🇷🇺'},
+  {c:'南アフリカ',k:'プレトリア',f:'🇿🇦'},{c:'エジプト',k:'カイロ',f:'🇪🇬'},{c:'ナイジェリア',k:'アブジャ',f:'🇳🇬'},
+  {c:'アルゼンチン',k:'ブエノスアイレス',f:'🇦🇷'},{c:'コロンビア',k:'ボゴタ',f:'🇨🇴'},
+  {c:'スウェーデン',k:'ストックホルム',f:'🇸🇪'},{c:'ノルウェー',k:'オスロ',f:'🇳🇴'},
+  {c:'フィンランド',k:'ヘルシンキ',f:'🇫🇮'},{c:'デンマーク',k:'コペンハーゲン',f:'🇩🇰'},
+  {c:'オランダ',k:'アムステルダム',f:'🇳🇱'},{c:'ベルギー',k:'ブリュッセル',f:'🇧🇪'},
+  {c:'スイス',k:'ベルン',f:'🇨🇭'},{c:'オーストリア',k:'ウィーン',f:'🇦🇹'},
+  {c:'ポーランド',k:'ワルシャワ',f:'🇵🇱'},{c:'チェコ',k:'プラハ',f:'🇨🇿'},
+  {c:'ハンガリー',k:'ブダペスト',f:'🇭🇺'},{c:'ギリシャ',k:'アテネ',f:'🇬🇷'},
+  {c:'ポルトガル',k:'リスボン',f:'🇵🇹'},{c:'トルコ',k:'アンカラ',f:'🇹🇷'},
+  {c:'サウジアラビア',k:'リヤド',f:'🇸🇦'},{c:'UAE',k:'アブダビ',f:'🇦🇪'},
+  {c:'イスラエル',k:'エルサレム',f:'🇮🇱'},{c:'イラン',k:'テヘラン',f:'🇮🇷'},
+  {c:'パキスタン',k:'イスラマバード',f:'🇵🇰'},{c:'バングラデシュ',k:'ダッカ',f:'🇧🇩'},
+  {c:'ベトナム',k:'ハノイ',f:'🇻🇳'},{c:'タイ',k:'バンコク',f:'🇹🇭'},
+  {c:'インドネシア',k:'ジャカルタ',f:'🇮🇩'},{c:'フィリピン',k:'マニラ',f:'🇵🇭'},
+  {c:'マレーシア',k:'クアラルンプール',f:'🇲🇾'},{c:'シンガポール',k:'シンガポール',f:'🇸🇬'},
+  {c:'ニュージーランド',k:'ウェリントン',f:'🇳🇿'},{c:'ペルー',k:'リマ',f:'🇵🇪'},
+  {c:'チリ',k:'サンティアゴ',f:'🇨🇱'},{c:'エチオピア',k:'アディスアベバ',f:'🇪🇹'},
+];
+
+const STORAGE_KEY = 'country_quiz_v1';
+let scores = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+// scores[i] = {correct: N, wrong: N}
+function getScore(i) { return scores[i] || { correct: 0, wrong: 0 }; }
+
+let totalCorrect = 0, totalWrong = 0, streak = 0;
+let mode = 'flash';
+let currentIdx = 0;
+let flipped = false;
+let quizAnswered = false;
+
+function getWeightedIndex() {
+  // Weight: more wrong = more likely
+  const weights = COUNTRIES.map((_, i) => {
+    const s = getScore(i);
+    return 1 + s.wrong * 2;
+  });
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return i;
+  }
+  return 0;
+}
+
+function saveScores() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+}
+
+function updateStats() {
+  document.getElementById('statStreak').textContent = streak;
+  document.getElementById('statCorrect').textContent = totalCorrect;
+  document.getElementById('statWrong').textContent = totalWrong;
+  const total = totalCorrect + totalWrong;
+  document.getElementById('statAccuracy').textContent = total > 0
+    ? Math.round(totalCorrect / total * 100) + '%'
+    : '-';
+}
+
+function updateWeakList() {
+  const el = document.getElementById('weakList');
+  el.innerHTML = '';
+  const sorted = COUNTRIES.map((c, i) => ({ ...c, i, ...getScore(i) }))
+    .filter(c => c.correct + c.wrong > 0)
+    .sort((a, b) => (b.wrong / (b.correct + b.wrong + 0.001)) - (a.wrong / (a.correct + a.wrong + 0.001)))
+    .slice(0, 8);
+  if (sorted.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'text-gray-500';
+    p.textContent = 'まだデータなし';
+    el.appendChild(p);
+    return;
+  }
+  sorted.forEach(c => {
+    const total = c.correct + c.wrong;
+    const acc = Math.round(c.correct / total * 100);
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2';
+    const flag = document.createElement('span');
+    flag.textContent = c.f;
+    const lbl = document.createElement('span');
+    lbl.className = 'w-24 text-gray-300';
+    lbl.textContent = c.c;
+    const bar = document.createElement('div');
+    bar.className = 'flex-1 bg-gray-700 rounded h-2 overflow-hidden';
+    const fill = document.createElement('div');
+    fill.className = 'h-2 ' + (acc >= 70 ? 'bg-green-500' : acc >= 40 ? 'bg-yellow-500' : 'bg-red-500');
+    fill.style.width = acc + '%';
+    bar.appendChild(fill);
+    const pct = document.createElement('span');
+    pct.className = 'text-gray-400 w-10 text-right';
+    pct.textContent = acc + '%';
+    row.appendChild(flag);
+    row.appendChild(lbl);
+    row.appendChild(bar);
+    row.appendChild(pct);
+    el.appendChild(row);
+  });
+}
+
+// --- Flash card ---
+function showFlash() {
+  currentIdx = getWeightedIndex();
+  flipped = false;
+  const country = COUNTRIES[currentIdx];
+  document.getElementById('cardFlag').textContent = country.f;
+  document.getElementById('cardQuestion').textContent = country.c + ' の首都は？';
+  document.getElementById('cardAnswer').textContent = country.k;
+  document.getElementById('cardExtra').textContent = country.f + ' ' + country.c;
+  document.getElementById('cardFront').classList.remove('hidden');
+  document.getElementById('cardBack').classList.add('hidden');
+  document.getElementById('flashBtns').classList.add('hidden');
+  document.getElementById('flashBtnNext').classList.remove('hidden');
+}
+
+document.getElementById('card').addEventListener('click', () => {
+  if (!flipped) {
+    flipped = true;
+    document.getElementById('cardFront').classList.add('hidden');
+    document.getElementById('cardBack').classList.remove('hidden');
+    document.getElementById('flashBtns').classList.remove('hidden');
+    document.getElementById('flashBtnNext').classList.add('hidden');
+  }
+});
+document.getElementById('card').addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') document.getElementById('card').click();
+});
+
+document.getElementById('btnCorrect').addEventListener('click', () => {
+  const s = getScore(currentIdx);
+  s.correct++;
+  scores[currentIdx] = s;
+  saveScores();
+  totalCorrect++;
+  streak++;
+  updateStats();
+  updateWeakList();
+  showFlash();
+});
+
+document.getElementById('btnWrong').addEventListener('click', () => {
+  const s = getScore(currentIdx);
+  s.wrong++;
+  scores[currentIdx] = s;
+  saveScores();
+  totalWrong++;
+  streak = 0;
+  updateStats();
+  updateWeakList();
+  showFlash();
+});
+
+document.getElementById('btnNext').addEventListener('click', showFlash);
+
+// --- Quiz ---
+function showQuiz() {
+  quizAnswered = false;
+  currentIdx = getWeightedIndex();
+  const correct = COUNTRIES[currentIdx];
+  document.getElementById('quizFlag').textContent = correct.f;
+  document.getElementById('quizQuestion').textContent = document.createElement('span').textContent = `${correct.f} ${correct.c} の首都は？`;
+  document.getElementById('quizQuestion').textContent = `${correct.f} ${correct.c} の首都は？`;
+  document.getElementById('quizFeedback').classList.add('hidden');
+
+  // 4 choices
+  const otherIdxs = [];
+  while (otherIdxs.length < 3) {
+    const r = Math.floor(Math.random() * COUNTRIES.length);
+    if (r !== currentIdx && !otherIdxs.includes(r)) otherIdxs.push(r);
+  }
+  const choices = [currentIdx, ...otherIdxs].sort(() => Math.random() - 0.5);
+
+  const grid = document.getElementById('quizChoices');
+  grid.innerHTML = '';
+  choices.forEach(i => {
+    const btn = document.createElement('button');
+    btn.className = 'bg-gray-700 hover:bg-gray-600 text-white px-3 py-3 rounded-xl text-sm font-medium transition-colors border-2 border-transparent';
+    btn.textContent = COUNTRIES[i].k;
+    btn.setAttribute('aria-label', COUNTRIES[i].k + 'を選択');
+    btn.addEventListener('click', () => {
+      if (quizAnswered) return;
+      quizAnswered = true;
+      const fb = document.getElementById('quizFeedback');
+      if (i === currentIdx) {
+        btn.classList.add('border-green-400', 'bg-green-900');
+        fb.textContent = '✓ 正解！';
+        fb.className = 'text-center mt-3 font-semibold text-lg text-green-400';
+        const s = getScore(currentIdx);
+        s.correct++;
+        scores[currentIdx] = s;
+        saveScores();
+        totalCorrect++;
+        streak++;
+      } else {
+        btn.classList.add('border-red-400', 'bg-red-900');
+        // show correct
+        grid.querySelectorAll('button').forEach((b, bi) => {
+          if (choices[bi] === currentIdx) b.classList.add('border-green-400', 'bg-green-900');
+        });
+        fb.textContent = `✗ 不正解。正解: ${COUNTRIES[currentIdx].k}`;
+        fb.className = 'text-center mt-3 font-semibold text-lg text-red-400';
+        const s = getScore(currentIdx);
+        s.wrong++;
+        scores[currentIdx] = s;
+        saveScores();
+        totalWrong++;
+        streak = 0;
+      }
+      fb.classList.remove('hidden');
+      updateStats();
+      updateWeakList();
+      setTimeout(showQuiz, 1500);
+    });
+    grid.appendChild(btn);
+  });
+}
+
+document.getElementById('modeFlash').addEventListener('click', () => {
+  mode = 'flash';
+  document.getElementById('flashMode').classList.remove('hidden');
+  document.getElementById('quizMode').classList.add('hidden');
+  document.getElementById('modeFlash').className = 'mode-btn bg-sky-600 text-white px-4 py-2 rounded-lg font-semibold';
+  document.getElementById('modeQuiz').className = 'mode-btn bg-gray-700 text-white px-4 py-2 rounded-lg font-semibold';
+  showFlash();
+});
+
+document.getElementById('modeQuiz').addEventListener('click', () => {
+  mode = 'quiz';
+  document.getElementById('flashMode').classList.add('hidden');
+  document.getElementById('quizMode').classList.remove('hidden');
+  document.getElementById('modeQuiz').className = 'mode-btn bg-sky-600 text-white px-4 py-2 rounded-lg font-semibold';
+  document.getElementById('modeFlash').className = 'mode-btn bg-gray-700 text-white px-4 py-2 rounded-lg font-semibold';
+  showQuiz();
+});
+
+updateStats();
+updateWeakList();
+showFlash();
+</script>
+</body>
+</html>
